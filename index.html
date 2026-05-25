@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Charlie Gym</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #0f0f10;
+  color: white;
+}
+
+/* TOP BAR */
+.topbar {
+  padding: 14px;
+  text-align: center;
+  background: #18181b;
+  font-weight: bold;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+/* WRAP */
+.container {
+  padding: 12px;
+}
+
+/* DAYS */
+.days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+
+.day {
+  padding: 8px 12px;
+  background: #222;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.day.active {
+  background: #d4f542;
+  color: black;
+}
+
+/* CARD */
+.card {
+  background: #1a1a1d;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+/* EXERCISE */
+.exercise {
+  background: #222;
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.exercise h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.exercise small {
+  color: #aaa;
+}
+
+/* SET ROW */
+.set {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+input {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  background: #2a2a2e;
+  color: white;
+  text-align: center;
+}
+
+button {
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #d4f542;
+  color: black;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* ADD BUTTON */
+.addBtn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* SMALL TEXT */
+.small {
+  font-size: 12px;
+  color: #aaa;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="topbar">CHARLIE GYM</div>
+
+<div class="container">
+
+  <div class="days" id="days"></div>
+
+  <div class="card">
+    <h3>Exercises</h3>
+    <div id="exerciseList"></div>
+    <button class="addBtn" onclick="addExercise()">+ Add Exercise</button>
+  </div>
+
+  <div class="card" id="logCard" style="display:none">
+    <h3 id="exTitle"></h3>
+    <div id="sets"></div>
+    <button class="addBtn" onclick="addSet()">+ Add Set</button>
+  </div>
+
+</div>
+
+<script>
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+let S = {
+  activeDay: "Mon",
+  activeEx: null,
+  data: JSON.parse(localStorage.getItem("gymapp") || "{}")
+};
+
+if (!S.data.exercises) S.data.exercises = {};
+if (!S.data.logs) S.data.logs = {};
+
+function save(){
+  localStorage.setItem("gymapp", JSON.stringify(S.data));
+}
+
+/* DAYS */
+function renderDays(){
+  const el = document.getElementById("days");
+  el.innerHTML = DAYS.map(d =>
+    `<div class="day ${S.activeDay===d?'active':''}" onclick="setDay('${d}')">${d}</div>`
+  ).join("");
+}
+
+function setDay(d){
+  S.activeDay = d;
+  S.activeEx = null;
+  document.getElementById("logCard").style.display = "none";
+  renderExercises();
+  renderDays();
+}
+
+/* EXERCISES */
+function renderExercises(){
+  const list = S.data.exercises[S.activeDay] || [];
+  const el = document.getElementById("exerciseList");
+
+  if(list.length===0){
+    el.innerHTML = `<div class="small">No exercises. Add one.</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map((e,i)=>
+    `<div class="exercise" onclick="selectEx(${i})">
+      <h3>${e.name}</h3>
+      <small>${e.sets} sets × ${e.reps} reps</small>
+    </div>`
+  ).join("");
+}
+
+function addExercise(){
+  const name = prompt("Exercise name?");
+  if(!name) return;
+
+  const sets = prompt("Sets?",3);
+  const reps = prompt("Reps?",10);
+
+  if(!S.data.exercises[S.activeDay])
+    S.data.exercises[S.activeDay] = [];
+
+  S.data.exercises[S.activeDay].push({name,sets,reps});
+  save();
+  renderExercises();
+}
+
+/* LOGGING */
+function selectEx(i){
+  S.activeEx = i;
+  const ex = S.data.exercises[S.activeDay][i];
+
+  document.getElementById("logCard").style.display = "block";
+  document.getElementById("exTitle").innerText = ex.name;
+
+  renderSets();
+}
+
+function key(){
+  return S.activeDay + "-" + S.activeEx;
+}
+
+function addSet(){
+  if(!S.data.logs[key()]) S.data.logs[key()] = [];
+  S.data.logs[key()].push({weight:"",reps:""});
+  save();
+  renderSets();
+}
+
+function renderSets(){
+  const list = S.data.logs[key()] || [];
+  const el = document.getElementById("sets");
+
+  el.innerHTML = list.map((s,i)=>
+    `<div class="set">
+      <input placeholder="kg" value="${s.weight}"
+        oninput="update(${i},'weight',this.value)">
+      <input placeholder="reps" value="${s.reps}"
+        oninput="update(${i},'reps',this.value)">
+      <button onclick="del(${i})">X</button>
+    </div>`
+  ).join("");
+}
+
+function update(i,f,v){
+  S.data.logs[key()][i][f]=v;
+  save();
+}
+
+function del(i){
+  S.data.logs[key()].splice(i,1);
+  save();
+  renderSets();
+}
+
+/* INIT */
+renderDays();
+renderExercises();
+</script>
+
+</body>
+</html>
